@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>To-Do List</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.10.5/font/bootstrap-icons.min.css" rel="stylesheet"/>
+</head>
+<body class="bg-light">
+
+  <!-- ===== TO-DO LIST PAGE ===== -->
+  <div id="todoPage" class="container mt-4" style="max-width: 800px;">
+    
+    <!-- Title -->
+    <h3 class="text-center mb-3">&#128204; To-Do List</h3>
+
+    <!-- Toolbar -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <button class="btn btn-success" onclick="openAddModal()">+ Add Task</button>
+      <button class="btn btn-secondary" onclick="showPage('historyPage')">&#128213; View Task History</button>
+    </div>
+
+    <!-- Task List -->
+    <div class="card shadow-sm">
+      <div id="taskList" class="list-group list-group-flush"></div>
+      <div id="emptyMsg" class="text-center text-muted p-4">No tasks yet. Add one!</div>
+    </div>
+  </div>
+
+  <!-- ===== TASK HISTORY PAGE ===== -->
+  <div id="historyPage" class="container mt-4 d-none" style="max-width: 800px;">
+
+    <!-- Title -->
+    <h3 class="text-center mb-3 text-primary">&#128209; Task History</h3>
+
+    <!-- Back button -->
+    <div class="mb-3">
+      <button class="btn btn-secondary" onclick="showPage('todoPage')">&#128315; Back to To-Do List</button>
+    </div>
+
+    <!-- History List -->
+    <div class="card shadow-sm">
+      <div id="historyList" class="list-group list-group-flush"></div>
+      <div id="historyEmptyMsg" class="text-center text-muted p-4">No history yet.</div>
+    </div>
+  </div>
+
+  <!-- ===== ADD / EDIT MODAL ===== -->
+  <div class="modal fade" id="taskModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="modalTitle">Add New Task</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="text" id="taskInput" class="form-control mb-3" placeholder="Enter task..."/>
+          <input type="date" id="dueDateInput" class="form-control"/>
+        </div>
+        <div class="modal-footer">
+          <button id="saveBtn" class="btn btn-primary" onclick="saveTask()">Save Task</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const taskList        = document.getElementById('taskList');
+    const historyList     = document.getElementById('historyList');
+    const emptyMsg        = document.getElementById('emptyMsg');
+    const historyEmptyMsg = document.getElementById('historyEmptyMsg');
+    const taskInput       = document.getElementById('taskInput');
+    const dueDateInput    = document.getElementById('dueDateInput');
+    const modalTitle      = document.getElementById('modalTitle');
+
+    let tasks     = [];
+    let history   = [];
+    let editIndex = null;
+    let taskModal;
+
+    window.addEventListener('DOMContentLoaded', function() {
+      taskModal = new bootstrap.Modal(document.getElementById('taskModal'));
+    });
+
+    function showPage(pageId) {
+      document.getElementById('todoPage').classList.add('d-none');
+      document.getElementById('historyPage').classList.add('d-none');
+      document.getElementById(pageId).classList.remove('d-none');
+      if (pageId === 'historyPage') renderHistory();
+    }
+
+    function openAddModal() {
+      editIndex = null;
+      modalTitle.textContent = 'Add New Task';
+      taskInput.value = '';
+      dueDateInput.value = '';
+      taskModal.show();
+    }
+
+    function openEditModal(index) {
+      editIndex = index;
+      modalTitle.textContent = 'Edit Task';
+      taskInput.value = tasks[index].name;
+      dueDateInput.value = tasks[index].due;
+      taskModal.show();
+    }
+
+    function saveTask() {
+      const name = taskInput.value.trim();
+      const due  = dueDateInput.value;
+      if (name === '') return;
+
+      if (editIndex === null) {
+        tasks.push({ name, due, status: 'In Progress' });
+      } else {
+        tasks[editIndex].name = name;
+        tasks[editIndex].due  = due;
+      }
+
+      taskModal.hide();
+      renderTasks();
+    }
+
+    function completeTask(index) {
+      tasks[index].status = 'Completed';
+      history.push({ name: tasks[index].name, due: tasks[index].due, action: 'completed' });
+      renderTasks();
+    }
+
+    function deleteTask(index) {
+      history.push({ name: tasks[index].name, due: tasks[index].due, action: 'deleted' });
+      tasks.splice(index, 1);
+      renderTasks();
+    }
+
+    function renderTasks() {
+      taskList.innerHTML = '';
+
+      if (tasks.length === 0) {
+        emptyMsg.style.display = 'block';
+        return;
+      }
+      emptyMsg.style.display = 'none';
+
+      tasks.forEach(function(task, index) {
+        const item = document.createElement('div');
+        item.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+        const left = document.createElement('div');
+        const statusColor = task.status === 'Completed' ? 'success' : 'primary';
+        left.innerHTML = `
+          <span class="fw-semibold">${task.name}</span>
+          <small class="text-muted"> (Due: ${task.due || 'N/A'})</small>
+          <span class="badge bg-${statusColor} ms-2">${task.status}</span>
+        `;
+
+        const right = document.createElement('div');
+        right.className = 'd-flex gap-2';
+
+        if (task.status === 'In Progress') {
+          const completeBtn = document.createElement('button');
+          completeBtn.className = 'btn btn-success btn-sm';
+          completeBtn.textContent = '✔ Complete';
+          completeBtn.addEventListener('click', function() { completeTask(index); });
+          right.appendChild(completeBtn);
+        }
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn btn-warning btn-sm';
+        editBtn.textContent = '✏ Edit';
+        editBtn.addEventListener('click', function() { openEditModal(index); });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn btn-danger btn-sm';
+        deleteBtn.textContent = '🗑 Delete';
+        deleteBtn.addEventListener('click', function() { deleteTask(index); });
+
+        right.appendChild(editBtn);
+        right.appendChild(deleteBtn);
+        item.appendChild(left);
+        item.appendChild(right);
+        taskList.appendChild(item);
+      });
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+
+      if (history.length === 0) {
+        historyEmptyMsg.style.display = 'block';
+        return;
+      }
+      historyEmptyMsg.style.display = 'none';
+
+      const reversed = [...history].reverse();
+      reversed.forEach(function(item) {
+        const li = document.createElement('div');
+        li.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+        const left = document.createElement('span');
+        left.innerHTML = `<span class="fw-semibold">${item.name}</span> <small class="text-muted">(Due: ${item.due || 'N/A'})</small>`;
+
+        const badge = document.createElement('span');
+        badge.className = `badge bg-${item.action === 'deleted' ? 'danger' : 'success'}`;
+        badge.textContent = item.action;
+
+        li.appendChild(left);
+        li.appendChild(badge);
+        historyList.appendChild(li);
+      });
+    }
+
+    renderTasks();
+  </script>
+</body>
+</html>
